@@ -31,6 +31,8 @@ FOUNDATION_PATTERNS = [
     "scripts/ci/**",
     "scripts/feeds",
     "toolchain/**",
+    "tools/go-bootstrap/**",
+    "tools/go-src/**",
 ]
 GLOBAL_PACKAGING_PATTERNS = [
     "scripts/rstrip.sh",

@@ -84,6 +84,47 @@ class BuildFingerprintTest(unittest.TestCase):
         self.assertEqual(fp1["components"]["package_input_sha"], fp2["components"]["package_input_sha"])
         self.assertNotEqual(fp1["build_fingerprint"], fp2["build_fingerprint"])
 
+    def test_toolchain_cache_tracks_packages_feed_sha(self):
+        build_fingerprint = load_module("scripts/ci/build_fingerprint.py", "build_fingerprint")
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            lock_a = {
+                "schema": 1,
+                "feeds": [{"name": "packages", "sha": "packages-a"}],
+            }
+            lock_b = {
+                "schema": 1,
+                "feeds": [{"name": "packages", "sha": "packages-b"}],
+            }
+
+            fp1 = build_fingerprint.compute_fingerprint(root, lock_a, branch="main")
+            fp2 = build_fingerprint.compute_fingerprint(root, lock_b, branch="main")
+
+        self.assertEqual(fp1["components"]["foundation_sha"], fp2["components"]["foundation_sha"])
+        self.assertNotEqual(fp1["components"]["feed_lock_sha"], fp2["components"]["feed_lock_sha"])
+        self.assertNotEqual(fp1["components"]["toolchain_cache_sha"], fp2["components"]["toolchain_cache_sha"])
+
+    def test_toolchain_cache_tracks_go_host_toolchain_sources(self):
+        build_fingerprint = load_module("scripts/ci/build_fingerprint.py", "build_fingerprint")
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            go_src = root / "tools" / "go-src" / "Makefile"
+            go_bootstrap = root / "tools" / "go-bootstrap" / "Makefile"
+            go_src.parent.mkdir(parents=True)
+            go_bootstrap.parent.mkdir(parents=True)
+            go_src.write_text("PKG_VERSION:=1.26.1\n")
+            go_bootstrap.write_text("PKG_VERSION:=1.24.6\n")
+            feed_lock = {"schema": 1, "feeds": []}
+
+            fp1 = build_fingerprint.compute_fingerprint(root, feed_lock, branch="main")
+            go_src.write_text("PKG_VERSION:=1.27.3\n")
+            fp2 = build_fingerprint.compute_fingerprint(root, feed_lock, branch="main")
+            go_bootstrap.write_text("PKG_VERSION:=1.24.13\n")
+            fp3 = build_fingerprint.compute_fingerprint(root, feed_lock, branch="main")
+
+        self.assertNotEqual(fp1["components"]["toolchain_cache_sha"], fp2["components"]["toolchain_cache_sha"])
+        self.assertNotEqual(fp2["components"]["toolchain_cache_sha"], fp3["components"]["toolchain_cache_sha"])
+
 
 class ManifestCompareTest(unittest.TestCase):
     def test_compare_manifest_skips_only_identical_fingerprints(self):

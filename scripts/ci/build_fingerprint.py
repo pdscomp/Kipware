@@ -108,11 +108,15 @@ def compute_fingerprint(root: pathlib.Path, feed_lock: dict[str, Any], branch: s
         "package_input_sha": hash_patterns(root, PACKAGE_INPUT_PATTERNS)["sha256"],
         "output_staging_sha": hash_patterns(root, OUTPUT_STAGING_PATTERNS)["sha256"],
     }
-    # Host/toolchain caches should be conservative: config can affect target/toolchain selections.
+    # The packages feed selects host tools such as Go, so its revision must invalidate this cache.
     components["toolchain_cache_sha"] = stable_sha256(
         {
             "foundation_sha": components["foundation_sha"],
             "config_sha": components["config_sha"],
+            "packages_feed_sha": next(
+                (feed.get("sha") for feed in feed_lock.get("feeds", []) if feed.get("name") == "packages"),
+                None,
+            ),
             "target": TARGET,
         }
     )
